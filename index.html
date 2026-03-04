@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>MathAI - Olympiad & MIT Level</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <style>
+        .app-container { height: 100vh; height: 100svh; display: flex; overflow: hidden; }
+        .prose pre { background-color: #f1f5f9; padding: 1rem; border-radius: 0.5rem; overflow-x: auto; }
+        .dark .prose pre { background-color: #1e293b; color: #f8fafc; }
+        #loading-overlay { position: fixed; inset: 0; background: white; display: flex; align-items: center; justify-content: center; z-index: 9999; }
+        .dark #loading-overlay { background: #0f172a; color: white; }
+        /* Math block styling */
+        .katex-display { overflow-x: auto; overflow-y: hidden; padding: 10px 0; }
+    </style>
+</head>
+<body class="bg-gray-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100 transition-colors">
+
+    <div id="loading-overlay">
+        <div class="flex flex-col items-center italic font-serif">
+            <div class="animate-pulse text-2xl mb-2">$\sum_{n=1}^{\infty} \frac{1}{n^s}$</div>
+            <p>Loading Mathematical Engine...</p>
+        </div>
+    </div>
+
+    <div class="app-container">
+        <aside id="sidebar" class="fixed inset-y-0 left-0 z-40 w-72 bg-white dark:bg-slate-800 border-r border-gray-200 dark:border-slate-700 transform -translate-x-full transition-transform lg:translate-x-0 lg:static">
+            <div class="flex flex-col h-full p-4">
+                <button onclick="createNewChat()" class="flex items-center justify-center gap-2 w-full py-3 mb-6 bg-indigo-600 text-white rounded-xl font-medium shadow-lg hover:bg-indigo-700 transition-all">
+                    <i data-lucide="plus" class="w-5 h-5"></i> New Proof / Calculation
+                </button>
+                <div class="flex-1 overflow-y-auto space-y-2" id="chat-list"></div>
+                <div class="pt-4 border-t dark:border-slate-700 space-y-2">
+                    <button onclick="toggleDarkMode()" class="flex items-center gap-3 w-full p-2 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg"><i data-lucide="moon" class="w-5 h-5"></i> Theme</button>
+                    <button onclick="openSettings()" class="flex items-center gap-3 w-full p-2 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg"><i data-lucide="settings" class="w-5 h-5"></i> Config</button>
+                </div>
+            </div>
+        </aside>
+
+        <main class="flex-1 flex flex-col min-w-0 relative">
+            <header class="flex items-center justify-between p-4 border-b dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md">
+                <div class="flex items-center gap-3">
+                    <button onclick="toggleSidebar()" class="lg:hidden p-2"><i data-lucide="menu"></i></button>
+                    <h1 class="font-bold text-xl tracking-tight" id="current-chat-title">MathAI Expert</h1>
+                </div>
+                <div id="model-badge" class="text-[10px] px-2 py-1 bg-indigo-100 dark:bg-indigo-900 text-indigo-600 dark:text-indigo-300 rounded-full font-black uppercase"></div>
+            </header>
+
+            <div id="chat-window" class="flex-1 overflow-y-auto p-4 lg:p-10 space-y-8">
+                <div id="welcome-screen" class="h-full flex flex-col items-center justify-center text-center max-w-2xl mx-auto space-y-6">
+                    <div class="text-5xl font-serif italic text-indigo-600">$\mathbb{QED}$</div>
+                    <h2 class="text-3xl font-bold">Olympiad-Level Reasoning</h2>
+                    <p class="text-gray-500">I am tuned for IIT-JEE Advanced, Putnam, and MIT Graduate Mathematics. Ask me to prove theorems, solve complex integrals, or explain topological spaces.</p>
+                </div>
+            </div>
+
+            <div class="p-4 lg:pb-8">
+                <div class="max-w-4xl mx-auto">
+                    <div class="flex items-end gap-2 bg-white dark:bg-slate-800 border-2 border-indigo-100 dark:border-slate-700 rounded-2xl p-2 shadow-xl focus-within:border-indigo-500 transition-all">
+                        <textarea id="user-input" rows="1" placeholder="Type a math problem (e.g., Integrate e^-x^2 from 0 to inf)..." class="flex-1 bg-transparent border-none focus:ring-0 resize-none py-3 px-4 max-h-40" oninput="autoGrow(this)"></textarea>
+                        <button id="send-btn" onclick="handleSendMessage()" class="p-4 bg-indigo-600 text-white rounded-xl hover:bg-indigo-700"><i data-lucide="send-horizontal"></i></button>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <div id="settings-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+        <div class="bg-white dark:bg-slate-800 rounded-3xl w-full max-w-md p-8 shadow-2xl">
+            <h3 class="text-2xl font-bold mb-6">Mathematical Configuration</h3>
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold uppercase text-gray-400 mb-1">OpenRouter Key</label>
+                    <input type="password" id="api-key-input" class="w-full p-3 rounded-xl border dark:bg-slate-900 dark:border-slate-700">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase text-gray-400 mb-1">Model (DeepSeek R1 recommended for Math)</label>
+                    <input type="text" id="model-input" class="w-full p-3 rounded-xl border dark:bg-slate-900 dark:border-slate-700" value="deepseek/deepseek-r1:free">
+                </div>
+                <button onclick="saveSettings()" class="w-full py-4 bg-indigo-600 text-white rounded-xl font-bold shadow-lg">Initialize Engine</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- APP STATE ---
+        const state = {
+            apiKey: localStorage.getItem('math_api_key') || '',
+            model: localStorage.getItem('math_model') || 'deepseek/deepseek-r1:free',
+            systemPrompt: "You are an elite Mathematical Expert. You provide rigorous, step-by-step solutions for IIT-JEE, MIT Courseware, and Math Olympiads. Use LaTeX for ALL mathematical notation with $ for inline and $$ for blocks. If a problem is complex, first outline the strategy, then provide the proof, then the final result.",
+            chats: JSON.parse(localStorage.getItem('math_chats')) || [],
+            currentChatId: null,
+            isStreaming: false,
+            isDark: localStorage.getItem('math_theme') === 'dark'
+        };
+
+        // --- INIT ---
+        window.addEventListener('DOMContentLoaded', () => {
+            renderMathInElement(document.body, { delimiters: [{left: '$$', right: '$$', display: true}, {left: '$', right: '$', display: false}] });
+            lucide.createIcons();
+            applyTheme();
+            renderChatList();
+            document.getElementById('loading-overlay').remove();
+            updateModelBadge();
+        });
+
+        function applyTheme() {
+            document.documentElement.classList.toggle('dark', state.isDark);
+        }
+
+        function toggleDarkMode() {
+            state.isDark = !state.isDark;
+            localStorage.setItem('math_theme', state.isDark ? 'dark' : 'light');
+            applyTheme();
+        }
+
+        // --- CORE LOGIC ---
+        function autoGrow(el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; }
+        function toggleSidebar() { document.getElementById('sidebar').classList.toggle('-translate-x-full'); }
+
+        function updateModelBadge() {
+            document.getElementById('model-badge').innerText = state.model.split('/').pop();
+        }
+
+        function renderChatList() {
+            const container = document.getElementById('chat-list');
+            container.innerHTML = state.chats.map(chat => `
+                <div onclick="switchChat('${chat.id}')" class="group flex items-center justify-between p-3 rounded-xl cursor-pointer transition-all ${state.currentChatId === chat.id ? 'bg-indigo-50 dark:bg-indigo-900/30 border border-indigo-200 dark:border-indigo-800' : 'hover:bg-gray-100 dark:hover:bg-slate-800'}">
+                    <span class="truncate text-sm font-medium pr-2">${chat.title}</span>
+                    <button onclick="deleteChat('${chat.id}', event)" class="opacity-0 group-hover:opacity-100 hover:text-red-500"><i data-lucide="x" class="w-4 h-4"></i></button>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        function renderMessages() {
+            const win = document.getElementById('chat-window');
+            const chat = state.chats.find(c => c.id === state.currentChatId);
+            
+            if (!chat || chat.messages.length === 0) {
+                document.getElementById('welcome-screen').classList.remove('hidden');
+                win.innerHTML = ''; win.appendChild(document.getElementById('welcome-screen'));
+                return;
+            }
+
+            document.getElementById('welcome-screen').classList.add('hidden');
+            win.innerHTML = chat.messages.map(m => `
+                <div class="flex ${m.role === 'user' ? 'justify-end' : 'justify-start'} animate-in fade-in duration-300">
+                    <div class="max-w-[90%] lg:max-w-[80%] rounded-2xl px-5 py-3 ${
+                        m.role === 'user' 
+                        ? 'bg-indigo-600 text-white shadow-lg' 
+                        : 'bg-white dark:bg-slate-800 border dark:border-slate-700 prose dark:prose-invert shadow-sm'
+                    }">
+                        ${m.role === 'user' ? m.content : marked.parse(m.content)}
+                    </div>
+                </div>
+            `).join('');
+            
+            // Re-render LaTeX
+            renderMathInElement(win, { delimiters: [{left: '$$', right: '$$', display: true}, {left: '$', right: '$', display: false}] });
+            win.scrollTop = win.scrollHeight;
+        }
+
+        async function handleSendMessage() {
+            if (state.isStreaming) return;
+            const input = document.getElementById('user-input');
+            const content = input.value.trim();
+            if (!content || !state.apiKey) return alert("Enter message and check API Key in settings.");
+
+            if (!state.currentChatId) createNewChat();
+            const chat = state.chats.find(c => c.id === state.currentChatId);
+            
+            chat.messages.push({ role: 'user', content });
+            input.value = ''; input.style.height = 'auto';
+            renderMessages();
+
+            const aiMsgIndex = chat.messages.length;
+            chat.messages.push({ role: 'assistant', content: '' });
+            
+            state.isStreaming = true;
+            const win = document.getElementById('chat-window');
+
+            try {
+                const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+                    method: "POST",
+                    headers: { "Authorization": `Bearer ${state.apiKey}`, "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        model: state.model,
+                        messages: [{ role: "system", content: state.systemPrompt }, ...chat.messages.slice(0, -1)],
+                        stream: true
+                    })
+                });
+
+                const reader = response.body.getReader();
+                let fullText = "";
+
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+                    const chunk = new TextDecoder().decode(value);
+                    const lines = chunk.split('\n');
+                    for (const line of lines) {
+                        if (line.startsWith('data: ') && !line.includes('[DONE]')) {
+                            const data = JSON.parse(line.slice(6));
+                            fullText += data.choices[0]?.delta?.content || "";
+                            chat.messages[aiMsgIndex].content = fullText;
+                            
+                            // Efficient partial rendering
+                            const lastBubble = win.lastElementChild.querySelector('.prose') || win.lastElementChild.firstElementChild;
+                            lastBubble.innerHTML = marked.parse(fullText);
+                        }
+                    }
+                }
+                // Final LaTeX pass after stream completes
+                renderMathInElement(win, { delimiters: [{left: '$$', right: '$$', display: true}, {left: '$', right: '$', display: false}] });
+            } catch (e) {
+                chat.messages[aiMsgIndex].content = "Error connecting to Mathematical Engine.";
+            } finally {
+                state.isStreaming = false;
+                localStorage.setItem('math_chats', JSON.stringify(state.chats));
+                win.scrollTop = win.scrollHeight;
+            }
+        }
+
+        function createNewChat() {
+            const id = Date.now().toString();
+            state.chats.unshift({ id, title: 'Mathematical Query', messages: [] });
+            state.currentChatId = id;
+            localStorage.setItem('math_chats', JSON.stringify(state.chats));
+            renderChatList();
+            renderMessages();
+        }
+
+        function switchChat(id) { state.currentChatId = id; renderMessages(); renderChatList(); }
+        function deleteChat(id, e) { e.stopPropagation(); state.chats = state.chats.filter(c => c.id !== id); localStorage.setItem('math_chats', JSON.stringify(state.chats)); renderChatList(); }
+        function openSettings() { document.getElementById('settings-modal').classList.remove('hidden'); }
+        function saveSettings() {
+            state.apiKey = document.getElementById('api-key-input').value;
+            state.model = document.getElementById('model-input').value;
+            localStorage.setItem('math_api_key', state.apiKey);
+            localStorage.setItem('math_model', state.model);
+            updateModelBadge();
+            document.getElementById('settings-modal').classList.add('hidden');
+        }
+    </script>
+</body>
+  </html>
+  
